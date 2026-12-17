@@ -1,41 +1,30 @@
 # Spirited Workspace
 
-A class collaboration app for organizing courses, sharing files, and keeping conversations in one place.
+A shared workspace for class teams to organize courses, chat, and exchange files.
 
 **Live app:** [spiritedworkspace.vercel.app](https://spiritedworkspace.vercel.app/)
 
 ## Features
 
-- Workspaces, semesters, and course channels
-- Group chat with replies, reactions, and mentions
-- PDF and image sharing, with private Supabase storage
-- Local AI summaries with Ollama
-- Optional Spirit AI assistant
-- Role-based admin tools and workspace backups
+- **Course spaces:** Group workspaces into semesters and subject channels.
+- **Team chat:** Reply to messages, react, and mention classmates.
+- **File sharing:** Share PDFs and images in course channels.
+- **Ask AI:** Use Ollama on your device to ask questions about channel files.
+- **Spirit AI:** Optional online assistant powered by a Supabase Edge Function and Gemini.
+- **Workspace admin:** Manage members, invitations, storage, and shared content.
+- **Device backup:** Keep a browser copy of the workspaces you use.
+- **Access controls:** Supabase row-level security and private file storage protect workspace data.
 
 ## Run locally
 
-1. Create a Supabase project.
-2. Run `supabase/schema.sql` in the Supabase SQL Editor.
-3. Add your Supabase project URL and anon public key to `config.js`. Never use the service-role key in the app.
-4. Serve the repository root:
+1. Create a Supabase project and run `supabase/schema.sql` in its SQL Editor.
+2. Add the project URL and anon public key to `config.js`. Never put the service-role key in the app.
+3. From the repository root, run:
 
    ```bash
    python3 -m http.server 8790 --bind 127.0.0.1
    ```
 
-5. Open [http://localhost:8790](http://localhost:8790).
+4. Open [http://localhost:8790](http://localhost:8790).
 
-For an existing database, apply only the unapplied scripts in `supabase/updates/`, in order.
-
-## AI setup
-
-Local AI uses Ollama. Optional Spirit AI uses a Supabase Edge Function and Gemini API key. Setup instructions and scripts are in `setup/` and `supabase/functions/`.
-
-## Deploy
-
-The app is a static site. In GitHub, open **Settings → Pages**, choose the `main` branch and repository root, then save. The published URL will be:
-
-`https://<your-github-username>.github.io/Spirit/`
-
-Supabase row-level security restricts workspace data to its members.
+Existing databases may need unapplied scripts from `supabase/updates/`. AI and deployment details are in `setup/` and the repository settings.

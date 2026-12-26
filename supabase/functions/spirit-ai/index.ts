@@ -9,7 +9,7 @@ const allowedOrigins = new Set([
 const allowedMimeTypes = new Set(["application/pdf", "image/png", "image/jpeg", "image/webp"]);
 const maxFileBytes = 4 * 1024 * 1024;
 const maxEncodedBytes = Math.ceil(maxFileBytes * 4 / 3) + 8;
-const model = "gemini-2.5-flash";
+const model = "gemini-3.8-flash";
 const systemInstruction = [
   "You are Spirit AI, a helpful personal study, coding, and everyday assistant.",
   "Adapt to the user's level. Explain clearly, accurately, and in useful steps.",

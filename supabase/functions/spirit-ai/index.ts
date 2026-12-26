@@ -127,9 +127,9 @@ Deno.serve(async (req) => {
         const encrypted = await encryptSecret(apiKey);
         await settingsRequest(user.id, "POST", {
           user_id: user.id, gemini_key_ciphertext: encrypted.ciphertext, gemini_key_iv: encrypted.iv,
-          workspace_context_enabled: body.workspaceContextEnabled === true, updated_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         });
-        return response(req, { saved: true, configured: true, workspaceContextEnabled: body.workspaceContextEnabled === true });
+        return response(req, { saved: true, configured: true });
       }
       if (action === "settings:delete") {
         await settingsRequest(user.id, "DELETE");

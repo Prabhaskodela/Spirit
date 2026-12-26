@@ -44,4 +44,10 @@ for (const table of ["hub_profiles", "hub_workspaces", "hub_members", "hub_chann
 }
 assert.match(schema, /enable row level security/i, "workspace schema must enable row-level security");
 assert.match(app, /createSignedUrl/);
+assert.match(app, /openSpiritAiSettings/, "Spirit AI must have its own settings screen");
+assert.match(app, /getSpiritAiSettings/, "Spirit AI settings must load from the secure backend");
+assert.match(schema, /create table if not exists public\.spirit_ai_settings/i, "schema must include private Spirit AI settings");
+assert.match(read("supabase/functions/spirit-ai/index.ts"), /AES-GCM/, "Spirit AI credentials must be encrypted server-side");
+assert.match(schema, /create table if not exists public\.spirit_ai_messages/i, "schema must include private Spirit AI history");
+assert.match(schema, /create table if not exists public\.spirit_ai_memories/i, "schema must include user-approved Spirit AI memories");
 console.log("Spirited Workspace static validation passed.");

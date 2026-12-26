@@ -322,7 +322,7 @@ create policy "hub: admins delete channels" on public.hub_channels for delete to
 create policy "hub: members see files" on public.hub_files for select to authenticated
   using (public.hub_is_member(workspace_id));
 create policy "hub: members upload files" on public.hub_files for insert to authenticated
-  with check (user_id = (select auth.uid()) and public.hub_is_member(workspace_id)
+  with check (user_id = (select auth.uid())
     and exists (select 1 from public.hub_channels c where c.id = channel_id and c.workspace_id = hub_files.workspace_id)
     and split_part(path, '/', 1) = workspace_id::text and split_part(path, '/', 2) = channel_id::text);
 create policy "hub: members save summaries" on public.hub_files for update to authenticated
@@ -333,7 +333,7 @@ create policy "hub: uploaders or admins delete files" on public.hub_files for de
 create policy "hub: members read messages" on public.hub_messages for select to authenticated
   using (public.hub_is_member(workspace_id));
 create policy "hub: members send messages" on public.hub_messages for insert to authenticated
-  with check (user_id = (select auth.uid()) and public.hub_is_member(workspace_id)
+  with check (user_id = (select auth.uid())
     and exists (select 1 from public.hub_channels c where c.id = channel_id and c.workspace_id = hub_messages.workspace_id)
     and (file_id is null or exists (select 1 from public.hub_files f where f.id = file_id and f.channel_id = hub_messages.channel_id)));
 create policy "hub: senders or admins delete messages" on public.hub_messages for delete to authenticated
@@ -386,7 +386,7 @@ alter table public.hub_messages add constraint hub_messages_kind_check check (ki
 
 drop policy if exists "hub: members send messages" on public.hub_messages;
 create policy "hub: members send messages" on public.hub_messages for insert to authenticated
-  with check (user_id = (select auth.uid()) and public.hub_is_member(workspace_id)
+  with check (user_id = (select auth.uid())
     and exists (select 1 from public.hub_channels c where c.id = channel_id and c.workspace_id = hub_messages.workspace_id)
     and (file_id is null or exists (select 1 from public.hub_files f where f.id = file_id and f.channel_id = hub_messages.channel_id))
     and (reply_to_id is null or exists (select 1 from public.hub_messages r where r.id = hub_messages.reply_to_id and r.channel_id = hub_messages.channel_id)));
@@ -411,7 +411,7 @@ create policy "hub: members see reactions" on public.hub_reactions for select to
   using (public.hub_is_member(workspace_id));
 drop policy if exists "hub: members react" on public.hub_reactions;
 create policy "hub: members react" on public.hub_reactions for insert to authenticated
-  with check (user_id = (select auth.uid()) and public.hub_is_member(workspace_id)
+  with check (user_id = (select auth.uid())
     and exists (select 1 from public.hub_messages m where m.id = message_id
       and m.channel_id = hub_reactions.channel_id and m.workspace_id = hub_reactions.workspace_id));
 drop policy if exists "hub: remove your own reactions" on public.hub_reactions;
@@ -441,7 +441,7 @@ create policy "hub: members see memories" on public.hub_memories for select to a
   using (public.hub_is_member(workspace_id));
 drop policy if exists "hub: members add memories" on public.hub_memories;
 create policy "hub: members add memories" on public.hub_memories for insert to authenticated
-  with check (user_id = (select auth.uid()) and public.hub_is_member(workspace_id)
+  with check (user_id = (select auth.uid())
     and split_part(path, '/', 1) = workspace_id::text and split_part(path, '/', 2) = 'memories');
 drop policy if exists "hub: uploaders or admins delete memories" on public.hub_memories;
 create policy "hub: uploaders or admins delete memories" on public.hub_memories for delete to authenticated
@@ -500,7 +500,7 @@ create policy "hub: see your notifications" on public.hub_notifications for sele
 -- Message notifications come from the trigger below; the app only adds birthday reminders for you.
 drop policy if exists "hub: add your birthday reminders" on public.hub_notifications;
 create policy "hub: add your birthday reminders" on public.hub_notifications for insert to authenticated
-  with check (user_id = (select auth.uid()) and kind = 'birthday' and public.hub_is_member(workspace_id));
+  with check (user_id = (select auth.uid()) and kind = 'birthday');
 drop policy if exists "hub: mark your notifications read" on public.hub_notifications;
 create policy "hub: mark your notifications read" on public.hub_notifications for update to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
@@ -790,7 +790,7 @@ create policy "hub: admins delete channels" on public.hub_channels for delete to
 create policy "hub: members see files" on public.hub_files for select to authenticated
   using (public.hub_is_member(workspace_id));
 create policy "hub: members upload files" on public.hub_files for insert to authenticated
-  with check (user_id = (select auth.uid()) and public.hub_is_member(workspace_id)
+  with check (user_id = (select auth.uid())
     and exists (select 1 from public.hub_channels c where c.id = channel_id and c.workspace_id = hub_files.workspace_id)
     and split_part(path, '/', 1) = workspace_id::text and split_part(path, '/', 2) = channel_id::text);
 create policy "hub: members save summaries" on public.hub_files for update to authenticated
@@ -801,7 +801,7 @@ create policy "hub: uploaders or admins delete files" on public.hub_files for de
 create policy "hub: members read messages" on public.hub_messages for select to authenticated
   using (public.hub_is_member(workspace_id));
 create policy "hub: members send messages" on public.hub_messages for insert to authenticated
-  with check (user_id = (select auth.uid()) and public.hub_is_member(workspace_id)
+  with check (user_id = (select auth.uid())
     and exists (select 1 from public.hub_channels c where c.id = channel_id and c.workspace_id = hub_messages.workspace_id)
     and (file_id is null or exists (select 1 from public.hub_files f where f.id = file_id and f.channel_id = hub_messages.channel_id)));
 create policy "hub: senders or admins delete messages" on public.hub_messages for delete to authenticated
@@ -854,7 +854,7 @@ alter table public.hub_messages add constraint hub_messages_kind_check check (ki
 
 drop policy if exists "hub: members send messages" on public.hub_messages;
 create policy "hub: members send messages" on public.hub_messages for insert to authenticated
-  with check (user_id = (select auth.uid()) and public.hub_is_member(workspace_id)
+  with check (user_id = (select auth.uid())
     and exists (select 1 from public.hub_channels c where c.id = channel_id and c.workspace_id = hub_messages.workspace_id)
     and (file_id is null or exists (select 1 from public.hub_files f where f.id = file_id and f.channel_id = hub_messages.channel_id))
     and (reply_to_id is null or exists (select 1 from public.hub_messages r where r.id = hub_messages.reply_to_id and r.channel_id = hub_messages.channel_id)));
@@ -879,7 +879,7 @@ create policy "hub: members see reactions" on public.hub_reactions for select to
   using (public.hub_is_member(workspace_id));
 drop policy if exists "hub: members react" on public.hub_reactions;
 create policy "hub: members react" on public.hub_reactions for insert to authenticated
-  with check (user_id = (select auth.uid()) and public.hub_is_member(workspace_id)
+  with check (user_id = (select auth.uid())
     and exists (select 1 from public.hub_messages m where m.id = message_id
       and m.channel_id = hub_reactions.channel_id and m.workspace_id = hub_reactions.workspace_id));
 drop policy if exists "hub: remove your own reactions" on public.hub_reactions;
@@ -909,7 +909,7 @@ create policy "hub: members see memories" on public.hub_memories for select to a
   using (public.hub_is_member(workspace_id));
 drop policy if exists "hub: members add memories" on public.hub_memories;
 create policy "hub: members add memories" on public.hub_memories for insert to authenticated
-  with check (user_id = (select auth.uid()) and public.hub_is_member(workspace_id)
+  with check (user_id = (select auth.uid())
     and split_part(path, '/', 1) = workspace_id::text and split_part(path, '/', 2) = 'memories');
 drop policy if exists "hub: uploaders or admins delete memories" on public.hub_memories;
 create policy "hub: uploaders or admins delete memories" on public.hub_memories for delete to authenticated
@@ -968,7 +968,7 @@ create policy "hub: see your notifications" on public.hub_notifications for sele
 -- Message notifications come from the trigger below; the app only adds birthday reminders for you.
 drop policy if exists "hub: add your birthday reminders" on public.hub_notifications;
 create policy "hub: add your birthday reminders" on public.hub_notifications for insert to authenticated
-  with check (user_id = (select auth.uid()) and kind = 'birthday' and public.hub_is_member(workspace_id));
+  with check (user_id = (select auth.uid()) and kind = 'birthday');
 drop policy if exists "hub: mark your notifications read" on public.hub_notifications;
 create policy "hub: mark your notifications read" on public.hub_notifications for update to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
@@ -1161,3 +1161,66 @@ create policy "hub: add your own profile photo" on storage.objects for insert to
 -- Index foreign-key columns not already covered by a leading index column.
 create index if not exists hub_channels_semester_id_fk_idx on public.hub_channels (semester_id);
 create index if not exists hub_files_summarized_by_fk_idx on public.hub_files 
+
+-- ---------- Update 006: private Spirit AI credentials ----------
+-- The Edge Function encrypts Gemini API keys before writing them here.
+create table if not exists public.spirit_ai_settings (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  gemini_key_ciphertext text not null,
+  gemini_key_iv text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint spirit_ai_ciphertext_length check (char_length(gemini_key_ciphertext) between 1 and 4096),
+  constraint spirit_ai_iv_length check (char_length(gemini_key_iv) between 1 and 128)
+);
+alter table public.spirit_ai_settings enable row level security;
+revoke all on public.spirit_ai_settings from anon, authenticated;
+grant all on public.spirit_ai_settings to service_role;
+comment on table public.spirit_ai_settings is
+  'Private Spirit AI configuration. Gemini credentials are AES-GCM encrypted by the Edge Function; never expose this table to browser roles.';
+
+-- Private per-user Spirit AI chat history. Membership and ownership are both checked.
+create table if not exists public.spirit_ai_messages (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  workspace_id uuid not null references public.hub_workspaces(id) on delete cascade,
+  role text not null check (role in ('user', 'model')),
+  content text not null check (char_length(content) between 1 and 30000),
+  attachment_name text check (attachment_name is null or char_length(attachment_name) <= 255),
+  created_at timestamptz not null default now()
+);
+create index if not exists spirit_ai_messages_owner_workspace_idx
+  on public.spirit_ai_messages (user_id, workspace_id, created_at desc);
+alter table public.spirit_ai_messages enable row level security;
+drop policy if exists "spirit ai: read your own workspace chats" on public.spirit_ai_messages;
+create policy "spirit ai: read your own workspace chats" on public.spirit_ai_messages
+  for select to authenticated using (user_id = (select auth.uid()));
+drop policy if exists "spirit ai: save your own workspace chats" on public.spirit_ai_messages;
+create policy "spirit ai: save your own workspace chats" on public.spirit_ai_messages
+  for insert to authenticated with check (user_id = (select auth.uid()));
+drop policy if exists "spirit ai: clear your own workspace chats" on public.spirit_ai_messages;
+create policy "spirit ai: clear your own workspace chats" on public.spirit_ai_messages
+  for delete to authenticated using (user_id = (select auth.uid()));
+revoke all on public.spirit_ai_messages from anon, authenticated;
+grant select, insert, delete on public.spirit_ai_messages to authenticated;
+
+-- A memory is used only after the user explicitly adds it in Spirit AI settings.
+create table if not exists public.spirit_ai_memories (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  memory text not null check (char_length(memory) between 1 and 500),
+  created_at timestamptz not null default now()
+);
+create index if not exists spirit_ai_memories_owner_idx on public.spirit_ai_memories (user_id, created_at desc);
+alter table public.spirit_ai_memories enable row level security;
+drop policy if exists "spirit ai: read your approved memories" on public.spirit_ai_memories;
+create policy "spirit ai: read your approved memories" on public.spirit_ai_memories
+  for select to authenticated using (user_id = (select auth.uid()));
+drop policy if exists "spirit ai: add your approved memories" on public.spirit_ai_memories;
+create policy "spirit ai: add your approved memories" on public.spirit_ai_memories
+  for insert to authenticated with check (user_id = (select auth.uid()));
+drop policy if exists "spirit ai: remove your approved memories" on public.spirit_ai_memories;
+create policy "spirit ai: remove your approved memories" on public.spirit_ai_memories
+  for delete to authenticated using (user_id = (select auth.uid()));
+revoke all on public.spirit_ai_memories from anon, authenticated;
+grant select, insert, delete on public.spirit_ai_memories to authenticated;

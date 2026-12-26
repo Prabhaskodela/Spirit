@@ -6,7 +6,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=20261102-startup-
 import { AI_DEFAULTS, aiSettings, askLocalAi, checkAi, markdown, readForAi, summarizeFile, textBudget } from "./ai.js?v=20261102-startup-repair";
 import * as backup from "./backup.js?v=20261102-startup-repair";
 import { createPet } from "./pet.js?v=20261103-ask-ai-pets-1";
-import { SPIRIT_AI_MAX_FILE_BYTES, spiritAiMimeType, askSpiritAi as requestSpiritAi } from "./spirit-ai.js?v=20261102-startup-repair";
+import { SPIRIT_AI_MAX_FILE_BYTES, spiritAiMimeType, askSpiritAi as requestSpiritAi, getSpiritAiSettings, saveSpiritAiSettings, removeSpiritAiKey } from "./spirit-ai.js?v=20261226-spirit-ai-settings";
 
 const BUCKET = "hub-files";
 const FILE_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"];
@@ -88,6 +88,7 @@ const state = {
   aiThreads: new Map(),
   aiBusy: false,
   spiritAiBusy: false,
+  spiritAiConfigured: null,
   spiritAiThreads: new Map(),
 };
 
@@ -3076,6 +3077,25 @@ function spiritAiThreadFor(workspaceId) {
   return state.spiritAiThreads.get(threadId);
 }
 
+async function loadSpiritAiThread(workspaceId) {
+  const threadId = spiritAiThreadId(workspaceId);
+  try {
+    const result = await supabase.from("spirit_ai_messages")
+      .select("role,content,attachment_name,created_at")
+      .eq("user_id", state.user.id).eq("workspace_id", workspaceId)
+      .order("created_at", { ascending: false }).limit(40);
+    if (result.error) throw result.error;
+    const thread = (result.data || []).reverse().map((row) => ({
+      role: row.role, text: row.content, ...(row.attachment_name ? { attachmentName: row.attachment_name } : {}),
+    }));
+    state.spiritAiThreads.set(threadId, thread);
+    local.set(spiritAiKey(workspaceId), thread);
+    if (state.workspace?.id === workspaceId && state.view === "spirit-ai") renderSpiritAiThread();
+  } catch (error) {
+    console.warn("Spirit AI history is unavailable; using this device's saved chat:", error);
+  }
+}
+
 function openSpiritAi() {
   if (!state.workspace) return;
   unsubscribe();
@@ -3093,6 +3113,149 @@ function openSpiritAi() {
   renderHeader();
   refreshStorage();
   renderSpiritAiView();
+  void loadSpiritAiThread(state.workspace.id);
+}
+
+async function openSpiritAiSettings() {
+  const status = el("p", { class: "muted small", text: "Loading your private settings…" });
+  const keyInput = el("input", {
+    class: "input",
+    type: "password",
+    autocomplete: "new-password",
+    placeholder: "Paste your Gemini API key",
+    maxlength: 512,
+    spellcheck: "false",
+    "aria-label": "Gemini API key",
+  });
+  const keyState = el("p", { class: "muted small", text: "" });
+  const memoryStatus = el("p", { class: "muted small", text: "Loading approved memories…" });
+  const memoryInput = el("textarea", {
+    class: "input",
+    rows: 2,
+    maxlength: 500,
+    placeholder: "Example: I prefer beginner-friendly explanations with small Python examples.",
+    "aria-label": "New approved memory",
+  });
+  const memoryList = el("div", { class: "spirit-ai-memory-list" });
+  let approvedMemories = [];
+  const renderApprovedMemories = () => {
+    memoryList.replaceChildren(...approvedMemories.map((item) => el("div", { class: "spirit-ai-memory-item" },
+      el("span", { text: item.memory }),
+      el("button", {
+        class: "btn small ghost",
+        type: "button",
+        "aria-label": "Remove approved memory",
+        onclick: async () => {
+          const result = await supabase.from("spirit_ai_memories").delete().eq("id", item.id).eq("user_id", state.user.id);
+          if (result.error) return toast("Couldn't remove that memory.");
+          approvedMemories = approvedMemories.filter((memory) => memory.id !== item.id);
+          renderApprovedMemories();
+          toast("Approved memory removed");
+        },
+      }, "Remove"))));
+  };
+  const addMemoryButton = el("button", {
+    class: "btn small",
+    type: "button",
+    onclick: async () => {
+      const memory = memoryInput.value.trim();
+      if (!memory) return toast("Write a memory first.");
+      if (approvedMemories.length >= 20) return toast("You can save up to 20 approved memories.");
+      addMemoryButton.disabled = true;
+      const result = await supabase.from("spirit_ai_memories").insert({ user_id: state.user.id, memory }).select("id,memory").single();
+      addMemoryButton.disabled = false;
+      if (result.error) return toast(result.error.message || "Couldn't save that memory.");
+      approvedMemories.unshift(result.data);
+      memoryInput.value = "";
+      renderApprovedMemories();
+      memoryStatus.textContent = "Only the memories you add here are included in Spirit AI chats.";
+    },
+  }, "Add approved memory");
+  try {
+    const result = await supabase.from("spirit_ai_memories").select("id,memory").eq("user_id", state.user.id)
+      .order("created_at", { ascending: false }).limit(20);
+    if (result.error) throw result.error;
+    approvedMemories = result.data || [];
+    memoryStatus.textContent = "Only the memories you explicitly add here are included in Spirit AI chats.";
+    renderApprovedMemories();
+  } catch {
+    memoryStatus.textContent = "Memory storage isn't ready yet. Apply database update 006 to enable approved memories.";
+    memoryStatus.className = "bad small";
+  }
+
+  const help = el("p", { class: "muted small" },
+    "Your key is encrypted before it is stored. It is never saved in this browser or returned to the page. Get a key from ",
+    el("a", { href: "https://aistudio.google.com/app/apikey", target: "_blank", rel: "noopener noreferrer" }, "Google AI Studio"),
+    ".");
+  const body = el("div", { class: "ai-form spirit-ai-settings" },
+    el("div", { class: "spirit-ai-setting-card" },
+      el("strong", { text: "Gemini API key" }),
+      el("p", { class: "muted small", text: "Bring your own key. Your Google account's Gemini quota and billing terms apply." }),
+      keyInput, keyState, help),
+    el("div", { class: "spirit-ai-setting-card" },
+      el("strong", { text: "Approved memories" }),
+      el("p", { class: "muted small", text: "Add only details you want Spirit AI to remember. Nothing is saved automatically." }),
+      memoryInput, addMemoryButton, memoryStatus, memoryList),
+    el("div", { class: "spirit-ai-setting-card" },
+      el("strong", { text: "Model selection" }),
+      el("p", { class: "muted small", text: "Automatic. Spirit AI selects a supported Gemini Flash model; no manual model switching is needed." })),
+    el("div", { class: "spirit-ai-setting-card" },
+      el("strong", { text: "Privacy" }),
+      el("p", { class: "muted small", text: "Your prompts and attached files are sent to Google Gemini to generate answers. Do not submit confidential material unless you are comfortable sharing it with Google." })),
+    status);
+  let configured = false;
+  try {
+    const saved = await getSpiritAiSettings(supabase);
+    configured = Boolean(saved.configured);
+    keyState.textContent = configured ? "A Gemini key is saved securely for your account. Enter a new key to replace it." : "No Gemini key is saved yet.";
+    status.textContent = configured ? "Spirit AI is ready to use your saved key." : "Add your Gemini API key to enable Spirit AI.";
+    state.spiritAiConfigured = configured;
+  } catch (error) {
+    status.className = "bad small";
+    status.textContent = error.message || "Couldn't load Spirit AI settings.";
+  }
+  const remove = el("button", {
+    class: "btn small ghost",
+    type: "button",
+    hidden: !configured,
+    onclick: async () => {
+      remove.disabled = true;
+      try {
+        await removeSpiritAiKey(supabase);
+        configured = false;
+        state.spiritAiConfigured = false;
+        keyInput.value = "";
+        keyState.textContent = "Your saved Gemini key has been removed.";
+        status.textContent = "Spirit AI is disconnected.";
+        remove.hidden = true;
+        toast("Gemini key removed");
+      } catch (error) {
+        status.textContent = error.message || "Couldn't remove the key.";
+      } finally { remove.disabled = false; }
+    },
+  }, "Remove saved key");
+  body.append(remove);
+  const accepted = await ask({ title: "Spirit AI settings", body, okLabel: "Save key" });
+  if (!accepted) return;
+  const apiKey = keyInput.value.trim();
+  if (!apiKey) {
+    if (!configured) toast("Add a Gemini API key to enable Spirit AI.");
+    return;
+  }
+  try {
+    status.textContent = "Encrypting and saving your key securely…";
+    const result = await saveSpiritAiSettings(supabase, apiKey);
+    configured = Boolean(result.configured);
+    state.spiritAiConfigured = configured;
+    keyInput.value = "";
+    keyState.textContent = "Your Gemini key is saved securely for this account.";
+    status.textContent = "Saved. You can now chat with Spirit AI.";
+    toast("Spirit AI settings saved");
+  } catch (error) {
+    status.className = "bad small";
+    status.textContent = error.message || "Couldn't save your Gemini key.";
+    toast(status.textContent);
+  }
 }
 
 function formatSpiritAiFileSize(bytes) {
@@ -3181,11 +3344,11 @@ function renderSpiritAiView() {
     el("div", { class: "ai-top spirit-ai-top" },
       el("div", {},
         el("h3", { text: "Spirit AI" }),
-        el("p", { class: "muted small", text: "Each member has a separate Spirit AI chat. Only you can see your history on this device. Ask questions or attach a screenshot/PDF for explanations, solutions, and code." })),
+        el("p", { class: "muted small", text: "Your personal AI assistant for study, coding, writing, and everyday questions. Add your own Gemini API key in Settings to get started." })),
       el("div", { class: "ai-top-actions" },
-        el("span", { class: "spirit-ai-free-label", text: "Free tier" }),
+        el("button", { class: "btn small ghost", type: "button", onclick: openSpiritAiSettings }, "⚙ Settings"),
         el("button", { class: "btn small ghost", type: "button", onclick: () => clearSpiritAiThread(workspace.id) }, "Clear chat"))),
-    el("p", { class: "spirit-ai-disclosure", text: "Questions and attachments are sent to Google Gemini. Free usage has limits, and Google may use free-tier content to improve its products. Avoid private or sensitive files." }),
+    el("p", { class: "spirit-ai-disclosure", text: "Your prompts and attachments are sent to Google Gemini using the API key saved in your private Spirit AI settings. Google processes this content under the terms of your API account. Avoid confidential or sensitive uploads." }),
     el("div", { class: "ai-thread spirit-ai-thread", id: "spirit-ai-thread" }),
     el("div", { class: "spirit-ai-composer-wrap" }, fileRow, form));
   renderSpiritAiThread();
@@ -3235,6 +3398,7 @@ async function sendSpiritAi(prompt, file) {
       prompt,
       history,
       file,
+      approvedMemories: (await supabase.from("spirit_ai_memories").select("memory").eq("user_id", state.user.id).order("created_at", { ascending: false }).limit(20)).data?.map((item) => item.memory) || [],
       onProgress: file ? ({ stage, percent = 0 }) => {
         const progress = Math.floor(percent / 5) * 5;
         const status = stage === "preparing"
@@ -3255,6 +3419,11 @@ async function sendSpiritAi(prompt, file) {
     answer.pending = false;
     state.spiritAiBusy = false;
     local.set(spiritAiKey(workspace.id), thread.slice(-40));
+    const saved = await supabase.from("spirit_ai_messages").insert([
+      { user_id: state.user.id, workspace_id: workspace.id, role: "user", content: prompt, attachment_name: file?.name || null },
+      { user_id: state.user.id, workspace_id: workspace.id, role: "model", content: answer.text.slice(0, 30000) },
+    ]);
+    if (saved.error) console.warn("Spirit AI history could not be synced:", saved.error.message);
     if (state.workspace?.id === workspace.id && state.view === "spirit-ai") renderSpiritAiThread();
   }
 }
@@ -3262,6 +3431,8 @@ async function sendSpiritAi(prompt, file) {
 function clearSpiritAiThread(workspaceId) {
   state.spiritAiThreads.set(spiritAiThreadId(workspaceId), []);
   local.remove(spiritAiKey(workspaceId));
+  void supabase.from("spirit_ai_messages").delete().eq("user_id", state.user.id).eq("workspace_id", workspaceId)
+    .then(({ error }) => { if (error) toast("Local chat cleared; cloud history couldn't be cleared."); });
   if (state.workspace?.id === workspaceId && state.view === "spirit-ai") renderSpiritAiThread();
 }
 

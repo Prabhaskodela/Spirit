@@ -32,13 +32,13 @@ create index if not exists spirit_ai_messages_owner_workspace_idx
 alter table public.spirit_ai_messages enable row level security;
 drop policy if exists "spirit ai: read your own workspace chats" on public.spirit_ai_messages;
 create policy "spirit ai: read your own workspace chats" on public.spirit_ai_messages
-  for select to authenticated using (user_id = (select auth.uid()) and public.hub_is_member(workspace_id));
+  for select to authenticated using (user_id = (select auth.uid()));
 drop policy if exists "spirit ai: save your own workspace chats" on public.spirit_ai_messages;
 create policy "spirit ai: save your own workspace chats" on public.spirit_ai_messages
-  for insert to authenticated with check (user_id = (select auth.uid()) and public.hub_is_member(workspace_id));
+  for insert to authenticated with check (user_id = (select auth.uid()));
 drop policy if exists "spirit ai: clear your own workspace chats" on public.spirit_ai_messages;
 create policy "spirit ai: clear your own workspace chats" on public.spirit_ai_messages
-  for delete to authenticated using (user_id = (select auth.uid()) and public.hub_is_member(workspace_id));
+  for delete to authenticated using (user_id = (select auth.uid()));
 revoke all on public.spirit_ai_messages from anon, authenticated;
 grant select, insert, delete on public.spirit_ai_messages to authenticated;
 

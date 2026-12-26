@@ -89,8 +89,8 @@ export async function spiritAiRequest(client, payload, { signal, onProgress } = 
   return result;
 }
 
-export async function askSpiritAi(client, { workspaceId, prompt, history = [], file = null, signal, onProgress }) {
-  const result = await spiritAiRequest(client, { action: "chat", workspaceId, prompt, history, file }, { signal, onProgress });
+export async function askSpiritAi(client, { workspaceId, prompt, history = [], file = null, approvedMemories = [], signal, onProgress }) {
+  const result = await spiritAiRequest(client, { action: "chat", workspaceId, prompt, history, file, approvedMemories }, { signal, onProgress });
   if (typeof result.text !== "string" || !result.text.trim()) throw new Error("Spirit AI returned an empty answer. Please try again.");
   return result.text;
 }

@@ -99,8 +99,8 @@ export async function getSpiritAiSettings(client) {
   return spiritAiRequest(client, { action: "settings:get" });
 }
 
-export async function saveSpiritAiSettings(client, apiKey, workspaceContextEnabled = false) {
-  return spiritAiRequest(client, { action: "settings:save", apiKey, workspaceContextEnabled });
+export async function saveSpiritAiSettings(client, apiKey) {
+  return spiritAiRequest(client, { action: "settings:save", apiKey });
 }
 
 export async function removeSpiritAiKey(client) {

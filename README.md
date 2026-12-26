@@ -59,12 +59,15 @@ The project is a static-first web application backed by Supabase, with an Androi
 
 Ask AI requires Ollama to be installed and running locally, with a compatible model available. The default model configured by the app is `qwen3.5:4b`.
 
-**Spirit AI — optional Gemini integration**
-- Ask study and coding questions through the Spirit AI assistant.
+**Spirit AI — personal Gemini assistant**
+- Ask study, coding, writing, and general questions inside the existing workspace.
 - Attach supported PDF and image files to a question.
-- Uses a Supabase Edge Function to verify the signed-in user and workspace membership before forwarding a request to Gemini.
+- Each signed-in user connects their own Gemini API key in the dedicated Spirit AI settings.
+- The key is encrypted in the Edge Function before being stored in a private Supabase table; it is never stored in browser storage or returned to the frontend.
+- The Edge Function verifies the signed-in user and workspace membership before generating answers.
+- Model selection is automatic and managed by Spirit AI.
 
-Spirit AI requires the Edge Function and its server-side environment secrets to be configured. It is an optional service, not required to use the core workspace features.
+Spirit AI requires the database update and Edge Function secrets below. It remains optional; the rest of the workspace works without it.
 
 ### Personal touches
 - Choose an animated pixel-pet companion for the Ask AI experience.
@@ -189,14 +192,27 @@ The model runs on the user's own machine. Hardware requirements and response spe
 
 Spirit AI is optional and requires deployment of `supabase/functions/spirit-ai/` as a Supabase Edge Function.
 
-Configure the function's server-side environment with:
-- `SUPABASE_URL`
-- A Supabase publishable/anon key supported by the function
-- `GEMINI_API_KEY`
+1. Apply `supabase/updates/006-spirit-ai-settings.sql` to the existing Supabase project (or include it when setting up a new database).
+2. Deploy `supabase/functions/spirit-ai/` as the `spirit-ai` Edge Function.
+3. Configure these Edge Function secrets:
+   - `SUPABASE_URL`
+   - `SUPABASE_ANON_KEY` (or `SUPABASE_PUBLISHABLE_KEY`)
+   - `SUPABASE_SERVICE_ROLE_KEY` (server-side only; never put it in browser code)
+   - `SPIRIT_AI_ENCRYPTION_KEY` — a base64-encoded, randomly generated 32-byte key.
 
-Keep the Gemini API key in Supabase Function secrets. Never place it in `config.js`, frontend JavaScript, or a committed file.
+On Windows PowerShell, generate an encryption key with:
 
-The function verifies the user's Supabase access and workspace membership before making the model request. Refer to the function source and Supabase documentation for deployment details.
+```powershell
+$bytes = New-Object byte[] 32
+[Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+[Convert]::ToBase64String($bytes)
+```
+
+Save the generated value as the `SPIRIT_AI_ENCRYPTION_KEY` Edge Function secret. Keep a secure backup: losing or rotating this key without re-encrypting saved credentials makes existing saved Gemini keys unreadable. Never commit it.
+
+4. Each user opens **Spirit AI → Settings**, gets their own key from [Google AI Studio](https://aistudio.google.com/app/apikey), and saves it there. Spirit AI validates the key with Google's model-list endpoint before storing it.
+
+The Edge Function verifies the user's Supabase access and workspace membership. It encrypts the Gemini key with AES-256-GCM before saving it and decrypts it only server-side when a request is made. The key is never sent back to the browser.
 
 ---
 

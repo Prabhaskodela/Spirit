@@ -6,7 +6,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=20261102-startup-
 import { AI_DEFAULTS, aiSettings, askLocalAi, checkAi, markdown, readForAi, summarizeFile, textBudget } from "./ai.js?v=20261102-startup-repair";
 import * as backup from "./backup.js?v=20261102-startup-repair";
 import { createPet } from "./pet.js?v=20261103-ask-ai-pets-1";
-import { SPIRIT_AI_MAX_FILE_BYTES, spiritAiMimeType, askSpiritAi as requestSpiritAi } from "./spirit-ai.js?v=20261102-startup-repair";
+import { SPIRIT_AI_MAX_FILE_BYTES, spiritAiMimeType, askSpiritAi as requestSpiritAi, getSpiritAiSettings, saveSpiritAiSettings, removeSpiritAiKey } from "./spirit-ai.js?v=20261226-spirit-ai-settings";
 
 const BUCKET = "hub-files";
 const FILE_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"];
@@ -88,6 +88,7 @@ const state = {
   aiThreads: new Map(),
   aiBusy: false,
   spiritAiBusy: false,
+  spiritAiConfigured: null,
   spiritAiThreads: new Map(),
 };
 
@@ -3095,6 +3096,89 @@ function openSpiritAi() {
   renderSpiritAiView();
 }
 
+async function openSpiritAiSettings() {
+  const status = el("p", { class: "muted small", text: "Loading your private settings…" });
+  const keyInput = el("input", {
+    class: "input",
+    type: "password",
+    autocomplete: "new-password",
+    placeholder: "Paste your Gemini API key",
+    maxlength: 512,
+    spellcheck: "false",
+    "aria-label": "Gemini API key",
+  });
+  const keyState = el("p", { class: "muted small", text: "" });
+  const help = el("p", { class: "muted small" },
+    "Your key is encrypted before it is stored. It is never saved in this browser or returned to the page. Get a key from ",
+    el("a", { href: "https://aistudio.google.com/app/apikey", target: "_blank", rel: "noopener noreferrer" }, "Google AI Studio"),
+    ".");
+  const body = el("div", { class: "ai-form spirit-ai-settings" },
+    el("div", { class: "spirit-ai-setting-card" },
+      el("strong", { text: "Gemini API key" }),
+      el("p", { class: "muted small", text: "Bring your own key. Your Google account's Gemini quota and billing terms apply." }),
+      keyInput, keyState, help),
+    el("div", { class: "spirit-ai-setting-card" },
+      el("strong", { text: "Model selection" }),
+      el("p", { class: "muted small", text: "Automatic. Spirit AI selects its configured Gemini model; no manual model switching is needed." })),
+    el("div", { class: "spirit-ai-setting-card" },
+      el("strong", { text: "Privacy" }),
+      el("p", { class: "muted small", text: "Your prompts and attached files are sent to Google Gemini to generate answers. Do not submit confidential material unless you are comfortable sharing it with Google." })),
+    status);
+  let configured = false;
+  try {
+    const saved = await getSpiritAiSettings(supabase);
+    configured = Boolean(saved.configured);
+    keyState.textContent = configured ? "A Gemini key is saved securely for your account. Enter a new key to replace it." : "No Gemini key is saved yet.";
+    status.textContent = configured ? "Spirit AI is ready to use your saved key." : "Add your Gemini API key to enable Spirit AI.";
+    state.spiritAiConfigured = configured;
+  } catch (error) {
+    status.className = "bad small";
+    status.textContent = error.message || "Couldn't load Spirit AI settings.";
+  }
+  const remove = el("button", {
+    class: "btn small ghost",
+    type: "button",
+    hidden: !configured,
+    onclick: async () => {
+      remove.disabled = true;
+      try {
+        await removeSpiritAiKey(supabase);
+        configured = false;
+        state.spiritAiConfigured = false;
+        keyInput.value = "";
+        keyState.textContent = "Your saved Gemini key has been removed.";
+        status.textContent = "Spirit AI is disconnected.";
+        remove.hidden = true;
+        toast("Gemini key removed");
+      } catch (error) {
+        status.textContent = error.message || "Couldn't remove the key.";
+      } finally { remove.disabled = false; }
+    },
+  }, "Remove saved key");
+  body.append(remove);
+  const accepted = await ask({ title: "Spirit AI settings", body, okLabel: "Save key" });
+  if (!accepted) return;
+  const apiKey = keyInput.value.trim();
+  if (!apiKey) {
+    if (!configured) toast("Add a Gemini API key to enable Spirit AI.");
+    return;
+  }
+  try {
+    status.textContent = "Encrypting and saving your key securely…";
+    const result = await saveSpiritAiSettings(supabase, apiKey);
+    configured = Boolean(result.configured);
+    state.spiritAiConfigured = configured;
+    keyInput.value = "";
+    keyState.textContent = "Your Gemini key is saved securely for this account.";
+    status.textContent = "Saved. You can now chat with Spirit AI.";
+    toast("Spirit AI settings saved");
+  } catch (error) {
+    status.className = "bad small";
+    status.textContent = error.message || "Couldn't save your Gemini key.";
+    toast(status.textContent);
+  }
+}
+
 function formatSpiritAiFileSize(bytes) {
   if (bytes < 1024) return bytes + " B";
   if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " KB";
@@ -3181,11 +3265,11 @@ function renderSpiritAiView() {
     el("div", { class: "ai-top spirit-ai-top" },
       el("div", {},
         el("h3", { text: "Spirit AI" }),
-        el("p", { class: "muted small", text: "Each member has a separate Spirit AI chat. Only you can see your history on this device. Ask questions or attach a screenshot/PDF for explanations, solutions, and code." })),
+        el("p", { class: "muted small", text: "Your personal AI assistant for study, coding, writing, and everyday questions. Add your own Gemini API key in Settings to get started." })),
       el("div", { class: "ai-top-actions" },
-        el("span", { class: "spirit-ai-free-label", text: "Free tier" }),
+        el("button", { class: "btn small ghost", type: "button", onclick: openSpiritAiSettings }, "⚙ Settings"),
         el("button", { class: "btn small ghost", type: "button", onclick: () => clearSpiritAiThread(workspace.id) }, "Clear chat"))),
-    el("p", { class: "spirit-ai-disclosure", text: "Questions and attachments are sent to Google Gemini. Free usage has limits, and Google may use free-tier content to improve its products. Avoid private or sensitive files." }),
+    el("p", { class: "spirit-ai-disclosure", text: "Your prompts and attachments are sent to Google Gemini using the API key saved in your private Spirit AI settings. Google processes this content under the terms of your API account. Avoid confidential or sensitive uploads." }),
     el("div", { class: "ai-thread spirit-ai-thread", id: "spirit-ai-thread" }),
     el("div", { class: "spirit-ai-composer-wrap" }, fileRow, form));
   renderSpiritAiThread();

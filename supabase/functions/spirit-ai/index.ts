@@ -48,15 +48,15 @@ async function encryptionKey() {
   if (bytes.length !== 32) throw new Error("Spirit AI encryption isn't configured. Set SPIRIT_AI_ENCRYPTION_KEY to a base64-encoded 32-byte key.");
   return crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
-async function encryptSecret(secret) {
+async function encryptSecret(secret, userId) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await encryptionKey();
-  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(secret));
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: new TextEncoder().encode(userId) }, key, new TextEncoder().encode(secret));
   return { ciphertext: encodeBase64(new Uint8Array(encrypted)), iv: encodeBase64(iv) };
 }
-async function decryptSecret(row) {
+async function decryptSecret(row, userId) {
   const key = await encryptionKey();
-  const clear = await crypto.subtle.decrypt({ name: "AES-GCM", iv: decodeBase64(row.gemini_key_iv) }, key, decodeBase64(row.gemini_key_ciphertext));
+  const clear = await crypto.subtle.decrypt({ name: "AES-GCM", iv: decodeBase64(row.gemini_key_iv), additionalData: new TextEncoder().encode(userId) }, key, decodeBase64(row.gemini_key_ciphertext));
   return new TextDecoder().decode(clear);
 }
 function backendHeaders() {
@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
           return response(req, { error: "Couldn't verify this Gemini key. Check your connection and try again." }, 503);
         }
         if (!keyCheck.ok) return response(req, { error: "Google rejected this Gemini API key. Check it in Google AI Studio and try again." }, 400);
-        const encrypted = await encryptSecret(apiKey);
+        const encrypted = await encryptSecret(apiKey, user.id);
         await settingsRequest(user.id, "POST", {
           user_id: user.id, gemini_key_ciphertext: encrypted.ciphertext, gemini_key_iv: encrypted.iv,
           updated_at: new Date().toISOString(),
@@ -166,7 +166,7 @@ Deno.serve(async (req) => {
   try {
     savedSettings = await settingsRequest(user.id);
     if (!savedSettings?.gemini_key_ciphertext) return response(req, { error: "Add your Gemini API key in Spirit AI settings to start chatting." }, 409);
-    geminiKey = await decryptSecret(savedSettings);
+    geminiKey = await decryptSecret(savedSettings, user.id);
   } catch (error) {
     console.error("Spirit AI credential lookup failed:", error instanceof Error ? error.message : "unknown error");
     return response(req, { error: "Spirit AI couldn't load your securely saved key. Check its server configuration." }, 503);

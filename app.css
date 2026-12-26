@@ -1453,3 +1453,8 @@ a,.link{color:#a7ddcb}
 .spirit-ai-setting-card p{margin:0;line-height:1.5}
 .spirit-ai-settings a{color:#c9a9ff;text-decoration:underline;text-underline-offset:2px}
 .spirit-ai-settings .bad{color:var(--danger,#f08d91)}
+
+.spirit-ai-memory-list{display:grid;gap:7px;max-height:190px;overflow:auto}
+.spirit-ai-memory-item{display:flex;align-items:flex-start;justify-content:space-between;gap:9px;padding:8px 9px;border:1px solid #ffffff12;border-radius:9px;background:#ffffff05}
+.spirit-ai-memory-item>span{min-width:0;color:var(--text);font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.spirit-ai-memory-item .btn{flex:0 0 auto}

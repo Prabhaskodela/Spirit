@@ -1444,3 +1444,12 @@ a,.link{color:#a7ddcb}
 .ai-pet-name{color:#e8e4ec;font-weight:600}
 .ai-pet-status{color:var(--muted)}
 @media (max-width:640px){.ai-stage{height:68px;padding:4px 12px 0}.ai-pet{width:58px;height:63px}}
+
+/* Dedicated Spirit AI settings, kept inside the existing workspace dialog. */
+.spirit-ai-settings{display:grid;gap:12px;min-width:0}
+.spirit-ai-setting-card{display:grid;gap:7px;padding:13px;border:1px solid #b17fff24;border-radius:12px;background:#b17fff08}
+.spirit-ai-setting-card>strong{color:var(--text);font-size:13px}
+.spirit-ai-setting-card .input{width:100%;min-width:0}
+.spirit-ai-setting-card p{margin:0;line-height:1.5}
+.spirit-ai-settings a{color:#c9a9ff;text-decoration:underline;text-underline-offset:2px}
+.spirit-ai-settings .bad{color:var(--danger,#f08d91)}

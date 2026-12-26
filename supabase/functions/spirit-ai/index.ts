@@ -1,6 +1,8 @@
 const allowedOrigins = new Set([
   "https://prabhaskodela.github.io",
   "https://spiritedworkspace.vercel.app",
+  "https://localhost",
+  "capacitor://localhost",
   "http://localhost:8790",
   "http://127.0.0.1:8790",
 ]);
@@ -64,8 +66,8 @@ function backendHeaders() {
 }
 async function settingsRequest(userId, method = "GET", row = null) {
   const url = new URL((Deno.env.get("SUPABASE_URL") || "") + "/rest/v1/spirit_ai_settings");
-  url.searchParams.set("user_id", "eq." + userId);
   if (method === "POST") url.searchParams.set("on_conflict", "user_id");
+  else url.searchParams.set("user_id", "eq." + userId);
   const headers = backendHeaders();
   if (method === "POST") {
     headers.Prefer = "resolution=merge-duplicates,return=minimal";
@@ -110,7 +112,7 @@ Deno.serve(async (req) => {
     try {
       if (action === "settings:get") {
         const row = await settingsRequest(user.id);
-        return response(req, { configured: Boolean(row?.gemini_key_ciphertext), workspaceContextEnabled: Boolean(row?.workspace_context_enabled) });
+        return response(req, { configured: Boolean(row?.gemini_key_ciphertext) });
       }
       if (action === "settings:save") {
         const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";

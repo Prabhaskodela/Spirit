@@ -65,6 +65,7 @@ function backendHeaders() {
 async function settingsRequest(userId, method = "GET", row = null) {
   const url = new URL((Deno.env.get("SUPABASE_URL") || "") + "/rest/v1/spirit_ai_settings");
   url.searchParams.set("user_id", "eq." + userId);
+  if (method === "POST") url.searchParams.set("on_conflict", "user_id");
   const headers = backendHeaders();
   if (method === "POST") {
     headers.Prefer = "resolution=merge-duplicates,return=minimal";
@@ -114,6 +115,15 @@ Deno.serve(async (req) => {
       if (action === "settings:save") {
         const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
         if (apiKey.length < 20 || apiKey.length > 512 || /\s/.test(apiKey)) return response(req, { error: "Enter a valid Gemini API key." }, 400);
+        let keyCheck;
+        try {
+          keyCheck = await fetch("https://generativelanguage.googleapis.com/v1beta/models", {
+            headers: { "x-goog-api-key": apiKey },
+          });
+        } catch {
+          return response(req, { error: "Couldn't verify this Gemini key. Check your connection and try again." }, 503);
+        }
+        if (!keyCheck.ok) return response(req, { error: "Google rejected this Gemini API key. Check it in Google AI Studio and try again." }, 400);
         const encrypted = await encryptSecret(apiKey);
         await settingsRequest(user.id, "POST", {
           user_id: user.id, gemini_key_ciphertext: encrypted.ciphertext, gemini_key_iv: encrypted.iv,

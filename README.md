@@ -66,6 +66,8 @@ Ask AI requires Ollama to be installed and running locally, with a compatible mo
 - The key is encrypted in the Edge Function before being stored in a private Supabase table; it is never stored in browser storage or returned to the frontend.
 - The Edge Function verifies the signed-in user and workspace membership before generating answers.
 - Model selection is automatic and managed by Spirit AI.
+- Private chat history syncs across devices for each user and workspace.
+- Only memories explicitly added and approved in Spirit AI settings are used for personalization.
 
 Spirit AI requires the database update and Edge Function secrets below. It remains optional; the rest of the workspace works without it.
 

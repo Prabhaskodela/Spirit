@@ -4,7 +4,6 @@ create table if not exists public.spirit_ai_settings (
   user_id uuid primary key references auth.users(id) on delete cascade,
   gemini_key_ciphertext text not null,
   gemini_key_iv text not null,
-  workspace_context_enabled boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint spirit_ai_ciphertext_length check (char_length(gemini_key_ciphertext) between 1 and 4096),
